@@ -15,7 +15,7 @@ An AST-aware, content-aware Git diff, code-review, and hunk-staging mod for **[H
 ## Features
 
 ### Structural & Content-Aware Diffing
-- **Tree-sitter AST Token Diffs (`--minimal` preset by default)**: Highlights only the syntactic tokens that changed (`insert`, `delete`, `update`, `move`) rather than painting whole rewritten lines, with one-click cycling between `Minimal`, `Full`, and `Auto` presets.
+- **Tree-sitter AST Token Diffs (`--minimal` preset by default)**: Highlights only the syntactic tokens that changed (`insert`, `delete`, `update`, `move`) rather than painting whole rewritten lines, with one-click cycling between `Minimal`, `Full`, and `Auto` presets. The starting preset can be set in the layout block: `{ "mod": "omnidiff", "props": { "preset": "full" } }`.
 - **Moved-Block Detection (`⇄`) & Scope Breadcrumbs**: Cross-links moved hunks so pressing `m` (or clicking the `Move` badge) jumps straight between source and destination, with enclosing function/struct/class `@ breadcrumb` headers.
 - **Semantic Change Badges**: Flags changes that are `Moved only`, `Whitespace only`, `Comments only`, or `Identical` at a glance.
 - **Rich Binary & Archive Cards**:
@@ -39,10 +39,23 @@ An AST-aware, content-aware Git diff, code-review, and hunk-staging mod for **[H
   - **Docked Workspace Panel**: Sits in the right `Changes` slot of `main-omnidiff` (`460px` default, resizable `300px`–`1600px`), automatically switching from Unified to lockstep Side-by-Side Split once the diff pane reaches `920px`.
   - **Wide Shortcut Window (`cmd-shift-g`)**: Opens a draggable `94% × 90%` Side-by-Side review window over any layout.
 - **Zero-Clip Long Lines**: Sticky line-number gutters with synchronized horizontal trackpad/wheel scrolling, a draggable bottom scrollbar, keyboard panning (`←`/`→`, `h`/`l`, `0`/`$`), and a 1-click / `w` **Soft Line Wrap** toggle.
+- **Folder Mode (several repos & worktrees)**: Open a terminal in a folder that holds several repositories—or a repo with agent worktrees (`.claude/worktrees/*`, `_worktrees/*`, anywhere `git worktree list` knows)—and a `repo › branch` chooser in the header lists every one with uncommitted changes, so you can review them all from one panel.
 - **Native Herdr Theme Synchronization**:
   - Inherits your active Herdr layout theme on install and reacts live to `app.theme` switches (Tokyo Night, Catppuccin, Paper, Atom One, etc.).
   - Blends row/span diff highlights and code syntax token colors directly against Herdr's `theme()` and `settings().dark`.
   - Generates a matching `[custom_palette]` (`OMNIDIFF_CONFIG`) whenever launching the interactive `omnidiff` TUI—without modifying your `~/.config/omnidiff/config.toml`.
+
+### Folder Mode
+
+OmniDiff follows the focused terminal's folder. When that folder holds more than one changed repository or worktree, the branch chip next to the title becomes a `repo › branch ▾` chooser (`+N` says how many others have changes):
+
+- **What it finds**: the repository the terminal is in, every repository up to three levels below it (hidden folders, symlinks, `node_modules`, `target`, `dist`, `build`, `vendor` and `Pods` are skipped), and every worktree of each of them, wherever it lives (`git worktree list`). Only the ones with uncommitted changes are listed, with their file counts.
+- **The chooser**: click the chip or press `g`. Main repositories are listed with their worktrees under them, each with its branch and file count; `↑`/`↓` and `Enter` pick, `Esc` closes. A key can open it too: `"alt-g": "omnidiff:repo_menu"` in `keys.json`.
+- **Header**: one line when the chip and the buttons fit side by side; in a narrower panel the buttons move to a second line.
+- **Picking**: switches the whole panel to that repository. OmniDiff remembers the last pick per folder and otherwise opens the repository you are standing in. Switching is blocked while a commit message or AI comment draft is open.
+- **Out of the way**: plain single-repo use looks exactly as before—the chooser only shows when there is somewhere else to go, and a folder with nothing changed just says so.
+- **Fresh**: rescans every 30 s and on Refresh (`r`); the scan is lock-free (`git --no-optional-locks status`) and also runs on remote machines.
+- **CLI**: `herdr-omnidiff api scan --cwd <dir> [--depth N]` prints the same list as JSON.
 
 ---
 
@@ -54,7 +67,7 @@ flowchart LR
     UI["OmniDiffMod (View)<br/>Virtual List + Sticky Toolbar + Theme Mixer"]
   end
   subgraph Engine["~/.local/bin/herdr-omnidiff (Native Rust)"]
-    API["CLI API<br/>status · diff · stage-chunk · revert-chunk · undo"]
+    API["CLI API<br/>status · scan · diff · stage-chunk · revert-chunk · undo"]
     CACHE["SHA-256 AST Diff Cache &<br/>25-Entry Undo Journal"]
   end
   subgraph Tools["Local Developer Toolchain"]
@@ -80,7 +93,11 @@ All heavy lifting—Git plumbing, blob materialization, `omnidiff --mode json` e
 - **[`omnidiff`](https://github.com/ivankovic/omnidiff)** (`0.3.0+`, optional but strongly recommended for AST, picture, and archive diffs):
   ```bash
   # macOS / Linux via Homebrew
-  brew install ivankovic/tap/omnidiff
+  brew install ivankovic/omnidiff/omnidiff
+
+  # Or the official installer (falls back to a prebuilt binary in ~/.local/bin
+  # when Homebrew can't build it, e.g. with an older Xcode)
+  curl -fsSL https://ivankovic.github.io/omnidiff/install.sh | sh
 
   # Or from source via Cargo
   cargo install --locked omnidiff
@@ -143,6 +160,7 @@ Switches Herdr back to your previous layout (or `main`), removes `~/.config/herd
 | `b` | Collapse / expand file list sidebar |
 | `t` | Open current file or repo review in interactive `omnidiff` TUI |
 | `r` | Refresh Git status |
+| `g` | Open the `repo › branch` chooser (Folder Mode) |
 | `Esc` | Close Ask AI bar, clear marked lines, blur commit input, or close floating OmniDiff window |
 
 ---
